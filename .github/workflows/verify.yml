@@ -21,6 +21,8 @@ jobs:
         run: npm test
       - name: Build public assets
         run: node scripts/build.mjs
+      - name: Check packaged gallery references
+        run: node scripts/inspect.mjs
       - name: Install Wrangler
         run: npm install --no-fund --no-audit
       - name: Validate Cloudflare bundle without deploying
