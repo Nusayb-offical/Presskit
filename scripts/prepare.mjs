@@ -25,3 +25,19 @@ export function prepareText(path,body) {
   }
   return body.replaceAll(site+'/presskit/', '/presskit/');
 }
+
+// The published gallery also uses bare filenames from its content manifest.
+// Combine them with their known public folders before packaging static assets.
+export function manifestImages(content,existing) {
+  const planned=new Set([...existing].map(p=>p.split('/').pop()));
+  const result=new Set();
+  for (const match of content.matchAll(/(?:["']?([\w-]+)["']?\s*:\s*)?["']([a-z0-9_-]+\.(?:webp|png|jpe?g|avif))["']/gi)) {
+    const [,field,name]=match;
+    if (planned.has(name)) continue;
+    const art=/^(?:art|cover|artwork|album)$/i.test(field||'') ||
+      /^(?:lets-?fly|here-?for-?you|lock-?the-?door|stralen-?in-?de-?ruimte)\./i.test(name);
+    const path='/presskit/'+(art?'art/':'photos/')+name;
+    if (publicMedia(path)) result.add(path);
+  }
+  return result;
+}
