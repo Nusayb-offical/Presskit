@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handle} from '../src/worker.mjs';
 import {site,origin,durations,publicMedia,allowedFile,isPreviewBody} from '../src/policy.mjs';
-import {prepareText,discover,manifestImages} from '../scripts/prepare.mjs';
+import {prepareText,discover,manifestImages,galleryPhotos} from '../scripts/prepare.mjs';
 
 const client='04'+'0'.repeat(128);
 const data={slug:'lets-fly', client};
@@ -94,4 +94,10 @@ test('Never bundle a previous release with public audio',()=>{
 test('Include dynamic art and photos from the public content manifest',()=>{
   const text='[{"cover":"new-song.webp","photo":"live.webp","poster":"solo.webp","src":"../secret.mp3"}]';
   assert.deepEqual([...manifestImages(text,['/presskit/media/solo.webp'])],['/presskit/art/new-song.webp','/presskit/photos/live.webp']);
+});
+test('Follow the photo IDs in JSON without evaluating scripts or accepting path traversal',()=>{
+  const text='const entry={"photos":[["Nusayb [live]","hoofdfoto"],["Keys","piano"]],"version":2};';
+  assert.deepEqual(galleryPhotos(text),['/presskit/photos/hoofdfoto.webp','/presskit/photos/piano.webp']);
+  assert.throws(()=>galleryPhotos('{"photos":[["../not-public"]]}'));
+  assert.throws(()=>galleryPhotos('{"photos":[["https://example.org"]]}'));
 });

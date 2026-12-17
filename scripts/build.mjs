@@ -5,7 +5,7 @@ import {mkdir, writeFile, rm, rename} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {site,core,films,documents,allowedFile} from '../src/policy.mjs';
-import {discover,prepareText,manifestImages} from './prepare.mjs';
+import {discover,prepareText,manifestImages,galleryPhotos} from './prepare.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dir=join(root,'.cache','site');
 const out=join(root,'dist');
@@ -59,6 +59,7 @@ await runLimited(['/',...core],async path=>{
   for (const file of discover(body)) extras.add(file);
   await save(path,body);
 });
+for (const image of galleryPhotos(manifest)) extras.add(image);
 for (const image of manifestImages(manifest,extras)) extras.add(image);
 for (const folder of ['art','photos','fonts','media']) {
   const names=[...extras].filter(p=>p.startsWith('/presskit/'+folder+'/')).map(p=>p.split('/').pop());

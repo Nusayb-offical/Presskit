@@ -41,3 +41,34 @@ export function manifestImages(content,existing) {
   }
   return result;
 }
+
+// The press gallery stores IDs in a JSON array, not literal asset paths.
+// Parse only the data. Never evaluate published JavaScript at build time.
+export function readArray(text,name) {
+  const marker=new RegExp('"'+name+'"\\s*:\\s*\\[').exec(text);
+  if (!marker) throw Error('Missing gallery data: '+name);
+  const start=marker.index+marker[0].length-1;
+  let quoted=false,level=0;
+  for (let i=start;i<text.length;i++) {
+    const c=text[i];
+    if (quoted && c==='\\') {i++; continue;}
+    if (c==='"') quoted=!quoted;
+    if (quoted) continue;
+    if (c==='[') level++;
+    if (c===']' && --level===0) return JSON.parse(text.slice(start,i+1));
+  }
+  throw Error('Invalid manifest data: '+name);
+}
+
+export function galleryPhotos(text) {
+  const rows=readArray(text,'photos');
+  const cover=rows.find(row=>Array.isArray(row)&&row.includes('hoofdfoto'));
+  const column=cover ? cover.indexOf('hoofdfoto') : 0;
+  return rows.map(row=>{
+    const id=Array.isArray(row)?row[column]:(typeof row==='string'?row:row.id);
+    if (typeof id!=='string' || !/^[a-zA-Z0-9_-]+$/.test(id)) throw Error('Invalid photo ID');
+    const path='/presskit/photos/'+id+'.webp';
+    if (!publicMedia(path)) throw Error('Unexpected public photo path');
+    return path;
+  });
+}

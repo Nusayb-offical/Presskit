@@ -3,3 +3,4 @@
 import { stat } from 'node:fs/promises';
 const page = await stat(new URL('../dist/index.html',import.meta.url)).catch(()=>null);
 if (!page || Date.now()-page.mtimeMs>300000) await import('./build.mjs');
+await import('./inspect.mjs');
