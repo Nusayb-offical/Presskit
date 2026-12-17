@@ -1,4 +1,4 @@
-# Only the Worker, tests and build instructions belong in Git.
+# Keep generated builds, studio recordings, credentials and large media out of Git.
 node_modules/
 .wrangler/
 .dev.vars*

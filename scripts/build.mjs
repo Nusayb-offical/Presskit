@@ -1,7 +1,6 @@
-// Make a local copy of the public presentation at build time. Never contact
-// /api, read the private bucket, crawl pages, access local credentials or
-// execute downloaded scripts during a build.
-import {mkdir, writeFile, rm, rename} from 'node:fs/promises';
+// Build the interface and press documents from this commit. Fetch only
+// approved public media and the press photo archive, never the audio API.
+import {mkdir, readFile, writeFile, rm, rename} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {site,core,films,documents,allowedFile} from '../src/policy.mjs';
@@ -11,25 +10,32 @@ const dir=join(root,'.cache','site');
 const out=join(root,'dist');
 const maxBytes=24*1024*1024;
 
+const localFiles=new Set(['/', ...core, ...documents.filter(path=>!path.endsWith('.zip'))]);
+const relative=path=>path==='/'?'index.html':path.slice(1);
+
+function validate(path,b) {
+  if (!b.length || b.length>maxBytes || /^(?:ID3|fLaC|OggS)/.test(b.toString('ascii',0,4)) ||
+      b.toString('ascii',8,12)==='WAVE') throw Error('Unsafe or empty file '+path);
+  if (path.endsWith('.pdf') && (b.toString('ascii',0,5)!=='%PDF-' ||
+      b.includes('/EmbeddedFile') || b.includes('/RichMedia') || b.includes('/Sound '))) throw Error('Unexpected PDF');
+  if (path.endsWith('.zip') && (b.readUInt32LE(0)!==0x04034b50 ||
+      /\.(?:mp3|flac|wav|m4a|ogg|aac|opus|aiff?)(?:\x00|\x50|$)/i.test(b.toString('latin1')))) throw Error('Unexpected photo archive');
+  if (path.endsWith('.mp4') && b.toString('ascii',4,8)!=='ftyp') throw Error('Invalid public video');
+  if (path.endsWith('.webp') && b.toString('ascii',8,12)!=='WEBP') throw Error('Invalid cover');
+  return b;
+}
+
 async function get(path) {
   if (path!=='/' && !allowedFile(path)) throw Error('Refusing private or unknown file');
+  if (localFiles.has(path)) return validate(path,await readFile(join(root,'web',relative(path))));
   for (let tries=0; tries<3; ++tries) {
     try {
       const res=await fetch(site+path, {redirect:'error',signal:AbortSignal.timeout(45000)});
       if (res.status!==200) throw Error(path+' returned '+res.status);
       const type=res.headers.get('content-type')||'';
-      if (/audio\//i.test(type) || (path!=='/' && /text\/html/i.test(type))) throw Error('Unexpected content type at '+path);
+      if (/audio\//i.test(type) || /text\/html/i.test(type)) throw Error('Unexpected content type at '+path);
       if (Number(res.headers.get('content-length'))>maxBytes) throw Error('File too large '+path);
-      const b=Buffer.from(await res.arrayBuffer());
-      if (!b.length || b.length>maxBytes || /^(?:ID3|fLaC|OggS)/.test(b.toString('ascii',0,4)) ||
-        b.toString('ascii',8,12)==='WAVE') throw Error('Unsafe or empty file '+path);
-      if (path.endsWith('.pdf') && (b.toString('ascii',0,5)!=='%PDF-' ||
-          b.includes('/EmbeddedFiles') || b.includes('/EmbeddedFile '))) throw Error('Unexpected PDF');
-      if (path.endsWith('.zip') && (b.readUInt32LE(0)!==0x04034b50 ||
-          /\.(?:mp3|flac|wav|m4a|ogg|aac|opus|aiff?)(?:\x00|\x50|$)/i.test(b.toString('latin1')))) throw Error('Unexpected photo archive');
-      if (path.endsWith('.mp4') && b.toString('ascii',4,8)!=='ftyp') throw Error('Invalid public video');
-      if (path.endsWith('.webp') && b.toString('ascii',8,12)!=='WEBP') throw Error('Invalid cover');
-      return b;
+      return validate(path,Buffer.from(await res.arrayBuffer()));
     } catch (err) {
       if (tries===2) throw err;
       await new Promise(resolve=>setTimeout(resolve,750*(tries+1)));
@@ -38,7 +44,7 @@ async function get(path) {
 }
 
 async function save(path,data) {
-  const dest=join(dir,path==='/'?'index.html':path.slice(1));
+  const dest=join(dir,relative(path));
   await mkdir(dirname(dest),{recursive:true});
   await writeFile(dest,data);
 }

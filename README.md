@@ -20,9 +20,11 @@ Kies **Save and Deploy** en controleer het adres dat Cloudflare geeft. Het accou
 
 ## Wat de build doet
 
-De build haalt de openbare presentatie van [de officiële presskit](https://nusayb-presskit.serenemagpie3.chatgpt.site/) op. Hij maakt statische bestanden in `dist/` voor de pagina, speler, opmaak, publieke afbeeldingen, livevideo’s en downloads voor de pers. De vijf livevideo’s staan los van de vier studiotracks. Publieke afbeeldingen en lettertypen die dynamisch worden gekozen kunnen via de Worker worden opgehaald.
+De pagina, vormgeving, speler, biografie en [presskit-PDF](web/presskit/Nusayb_Official_Press_Kit.pdf) staan in [web/](web/). Cloudflare bouwt deze bestanden rechtstreeks vanuit de gekozen Git-commit. De build haalt de openbare foto's, albumcovers, lettertypen, vijf podiumvideo’s en het fotoarchief op bij [de officiële presskit](https://nusayb-presskit.serenemagpie3.chatgpt.site/).
 
-De huidige presskit blijft de bron voor wijzigingen in de vormgeving en inhoud. Voer na een wijziging in Sites opnieuw een build uit. De bestaande PDF behoudt zijn links naar de officiële speler. Laat de officiële site actief. De GitHub-repository bevat de Cloudflare-code en tests. Hij is geen zelfstandige kopie van het Sites-project met database en opslag.
+Neem bij volgende wijzigingen in Sites de bijgewerkte openbare bestanden over in `web/` en push ze naar `main`. Houd de officiële site actief voor de media, de PDF-links en de beveiligde previews. De database, privéopslag en servergeheimen blijven daar.
+
+Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “not yet available; coming soon”. Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De build controleert alle acht bestemmingen.
 
 ## Muziek
 
