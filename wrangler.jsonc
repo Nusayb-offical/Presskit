@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "presskit",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "ratelimits": [
+    {
+      "name": "STARTS",
+      "namespace_id": "74863101",
+      "simple": {
+        "limit": 24,
+        "period": 60
+      }
+    },
+    {
+      "name": "PARTS",
+      "namespace_id": "74863102",
+      "simple": {
+        "limit": 180,
+        "period": 60
+      }
+    }
+  ],
+  "build": {
+    "command": "node scripts/ensure.mjs"
+  }
+}
