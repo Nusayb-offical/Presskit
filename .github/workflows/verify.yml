@@ -1,0 +1,26 @@
+name: Check Cloudflare press kit
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test preview protections
+        run: npm test
+      - name: Build public assets
+        run: node scripts/build.mjs
+      - name: Install Wrangler
+        run: npm install --no-fund --no-audit
+      - name: Validate Cloudflare bundle without deploying
+        run: npm run check:deploy
