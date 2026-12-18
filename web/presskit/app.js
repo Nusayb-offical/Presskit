@@ -1,4 +1,4 @@
-import {previewEngine} from './preview.js';
+import {previewEngine} from './preview.js?v=access1';
 const one = (selector, root=document) => root.querySelector(selector);
 const all = (selector, root=document) => [...root.querySelectorAll(selector)];
 const base = '/presskit/';

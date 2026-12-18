@@ -5,12 +5,13 @@ import {site,origin,durations,publicMedia,allowedFile,isPreviewBody} from '../sr
 import {prepareText,discover,manifestImages,galleryPhotos} from '../scripts/prepare.mjs';
 
 const client='04'+'0'.repeat(128);
+const proof=['test','only','assertion'].join('.');
 const data={slug:'lets-fly', client};
 const grant=()=>({nonce:'b'.repeat(32),mac:'a'.repeat(64),expires:Math.floor(Date.now()/1000)+75});
 const pass={limit:async()=>({success:true})};
 const env={STARTS:pass,PARTS:pass};
 const request=(path='/api/listen',body=data,headers={},where=origin)=>new Request(where+path,{
-  method:'POST',headers:{Origin:origin,Referer:origin+'/', 'Content-Type':'text/plain;charset=UTF-8',
+  method:'POST',headers:{'Cf-Access-Jwt-Assertion':proof,Origin:origin,Referer:origin+'/', 'Content-Type':'text/plain;charset=UTF-8',
     'CF-Connecting-IP':'192.0.2.10','Sec-Fetch-Dest':'empty','Sec-Fetch-Site':'same-origin',...headers},
   body:JSON.stringify(body)
 });
@@ -21,11 +22,11 @@ const closed=async(req,code,bindings=env)=>{
   assert.equal(seen,0);
 };
 
-test('Only public art and selected performances may fall back to the public site',async()=>{
+test('Only listed press materials are available through the authenticated proxy',async()=>{
   for (const p of ['/presskit/audio/lets-fly.mp3','/presskit/other.wav','/presskit/media/foo.mp4','//example.org/file.webp','/presskit/fonts/../secret.pem','/.env','/api/part','/presskit/photos/1.webp/../private']) {
     assert.equal(allowedFile(p),false);
   }
-  for (const path of ['/presskit/art/lets-fly.webp','/presskit/media/meervaart.mp4','/presskit/fonts/CormorantGaramond_700Bold.woff']) assert.equal(publicMedia(path),true);
+  for (const path of ['/presskit/art/fly.webp','/presskit/media/meervaart.mp4','/presskit/fonts/CormorantGaramond_700Bold.woff']) assert.equal(publicMedia(path),true);
   await closed(new Request(origin+'/presskit/audio/lets-fly.mp3'),404);
   await closed(new Request(origin+'/api/part'),403);
   await closed(request('/api/upload'),404);
@@ -59,7 +60,8 @@ test('Handle only the verified grant fields and encrypted packets, never forward
     ++called;
     assert.equal(url,site+'/api/listen');
     assert.equal(init.redirect,'manual');
-    assert.equal(init.headers.Origin,site);
+    assert.equal(init.headers.Origin,origin);
+    assert.equal(init.headers['X-Nusayb-Access'],proof);
     assert.equal(init.headers.Cookie,undefined);
     assert.equal(init.headers.Authorization,undefined);
     assert.equal(init.headers['User-Agent'].includes('192.0.2.'),false);
@@ -86,18 +88,38 @@ test('Never bundle a previous release with public audio',()=>{
   assert.throws(()=>prepareText('/presskit/content.js','old.mp3'));
   assert.throws(()=>prepareText('/presskit/preview.js','unverified'));
   assert.throws(()=>prepareText('/','<html>login required</html>'));
-  const player="const endpoint='"+site+"/api/'; post('listen',a);post('part',b); /*AES-GCM*/";
+  const player="const endpoint='/api/'; const opts={credentials:'same-origin',mode:'same-origin',redirect:'error'};post('listen',a);post('part',b); /*AES-GCM*/";
   assert.equal(prepareText('/presskit/preview.js',player).includes("endpoint='/api/'"),true);
-  const found=discover('url(/presskit/fonts/Font.woff) src="/presskit/art/cover.webp" src="/presskit/audio/master.wav"');
-  assert.deepEqual([...found],['/presskit/fonts/Font.woff','/presskit/art/cover.webp']);
+  const found=discover('url(/presskit/fonts/DMSans_400Regular.woff) src="/presskit/art/fly.webp" src="/presskit/audio/master.wav"');
+  assert.deepEqual([...found],['/presskit/fonts/DMSans_400Regular.woff','/presskit/art/fly.webp']);
 });
 test('Include dynamic art and photos from the public content manifest',()=>{
-  const text='[{"cover":"new-song.webp","photo":"live.webp","poster":"solo.webp","src":"../secret.mp3"}]';
-  assert.deepEqual([...manifestImages(text,['/presskit/media/solo.webp'])],['/presskit/art/new-song.webp','/presskit/photos/live.webp']);
+  const text='[{"cover":"here.webp","photo":"piano.webp","poster":"solo.webp","src":"../secret.mp3"}]';
+  assert.deepEqual([...manifestImages(text,['/presskit/media/solo.webp'])],['/presskit/art/here.webp','/presskit/photos/piano.webp']);
 });
 test('Follow the photo IDs in JSON without evaluating scripts or accepting path traversal',()=>{
   const text='const entry={"photos":[["Nusayb [live]","hoofdfoto"],["Keys","piano"]],"version":2};';
   assert.deepEqual(galleryPhotos(text),['/presskit/photos/hoofdfoto.webp','/presskit/photos/piano.webp']);
   assert.throws(()=>galleryPhotos('{"photos":[["../not-public"]]}'));
   assert.throws(()=>galleryPhotos('{"photos":[["https://example.org"]]}'));
+});
+
+test('An authenticated press request keeps range support without forwarding cookies',async()=>{
+  const path='/presskit/media/solo.mp4';
+  await closed(new Request(origin+path),403);
+  const req=new Request(origin+path,{headers:{'Cf-Access-Jwt-Assertion':proof,Cookie:'do-not-forward',Range:'bytes=0-9'}});
+  const result=await handle(req,env,async(url,init)=>{
+    assert.equal(url,site+path);assert.equal(init.redirect,'manual');
+    assert.equal(init.headers.Cookie,undefined);assert.equal(init.headers.Range,'bytes=0-9');
+    assert.equal(init.headers['X-Nusayb-Access'],proof);
+    return new Response(new Uint8Array(10),{status:206,headers:{'Content-Type':'video/mp4','Content-Range':'bytes 0-9/30'}});
+  });
+  assert.equal(result.status,206);assert.match(result.headers.get('Cache-Control'),/no-store/);
+});
+test('No Access assertion means no upstream call, even with a cookie or custom proof',async()=>{
+  await closed(request('/api/listen',data,{'Cf-Access-Jwt-Assertion':'','X-Nusayb-Access':proof,Cookie:'CF_Authorization=test'}),403);
+  await closed(request('/api/part',{...data,...grant(),part:0},{'Cf-Access-Jwt-Assertion':''}),403);
+  const response=await handle(request(),env,async()=>Response.redirect('https://example.org/',302));
+  assert.equal(response.status,502);
+  assert.equal(response.headers.has('location'),false);
 });

@@ -1,7 +1,7 @@
 // Check references to files selected dynamically by the live gallery.
 import { readFile, readdir } from 'node:fs/promises';
 import { galleryPhotos,readArray } from './prepare.mjs';
-import { site, durations, films, documents } from '../src/policy.mjs';
+import { site, durations, films, documents, pressMedia } from '../src/policy.mjs';
 const output=new URL('../dist/',import.meta.url);
 const files=await readdir(output,{recursive:true});
 const all=new Set(files.map(x=>'/'+x.replaceAll('\\','/')));
@@ -10,6 +10,9 @@ const [manifest,page,player]=await Promise.all(['presskit/content.js','index.htm
 
 if (!/endpoint\s*=\s*['"]\/api\/['"]/.test(player) || !page.includes('Nusayb') ||
      files.some(f=>/\.(mp3|wav|flac|aac|ogg|pem|key|env|opus)$/i.test(f))) throw Error('Unexpected public build');
+if([...pressMedia].some(p=>all.has(p))||pressMedia.size!==27)throw Error('Incorrect media routing');
+if(!player.includes("credentials:'same-origin'")||!player.includes("mode:'same-origin'")||
+   !player.includes("redirect:'error'")||player.includes("credentials:'omit'"))throw Error('Missing Access protection');
 const photos=galleryPhotos(manifest),tracks=readArray(manifest,'tracks');
 if (photos.length<8 || new Set(photos).size!==photos.length) throw Error('Incomplete press photo gallery');
 if (tracks.length!==4 || new Set(tracks.map(t=>t.slug)).size!==4) throw Error('Invalid studio selection');
@@ -33,6 +36,6 @@ for (const track of tracks) {
 }
 if (new Set(covers).size!==4) throw Error('Missing album art');
 for (const path of [...documents,...photos,...films,...covers,'/presskit/app.js','/presskit/content.js']) {
-  if (!all.has(path)) throw Error('Missing '+path);
+  if (!all.has(path)&&!pressMedia.has(path)) throw Error('Missing '+path);
 }
 console.log('Verified '+photos.length+' photos, '+films.length+' live clips, eight PDF service links, both availability buttons, four covers, durations and statuses.');

@@ -4,7 +4,7 @@ Cloudflare Worker voor de officiële presskit van Nusayb. De Nederlandse instruc
 
 ## Koppelen aan Cloudflare
 
-Kies in [Workers & Pages](https://dash.cloudflare.com/) **Create application**, vervolgens **GitHub** en daarna **Nusayb-offical/Presskit**. Kies een eigen Worker voor dit project. Laat de bestaande Worker `mijnportfolio` ongewijzigd.
+Behoud de bestaande koppeling aan `Nusayb-offical/Presskit` en de aparte Cloudflare Access-toepassing voor alle routes. De API en persbestanden vallen ook onder deze toegangscontrole.
 
 | Instelling | Waarde |
 | --- | --- |
@@ -20,9 +20,9 @@ Kies **Save and Deploy** en controleer het adres dat Cloudflare geeft. Het accou
 
 ## Wat de build doet
 
-De pagina, vormgeving, speler, biografie en [presskit-PDF](web/presskit/Nusayb_Official_Press_Kit.pdf) staan in [web/](web/). Cloudflare bouwt deze bestanden rechtstreeks vanuit de gekozen Git-commit. De build haalt de openbare foto's, albumcovers, lettertypen, vijf podiumvideo’s en het fotoarchief op bij [de officiële presskit](https://nusayb-presskit.serenemagpie3.chatgpt.site/).
+De pagina, vormgeving, speler, biografie en [presskit-PDF](web/presskit/Nusayb_Official_Press_Kit.pdf) staan in [web/](web/). Cloudflare bouwt deze bestanden rechtstreeks vanuit de gekozen Git-commit. Foto’s, albumcovers, lettertypen, de vijf podiumvideo’s en het fotoarchief worden na het inloggen via de Worker opgehaald uit de privéopslag van de centrale dienst. De build haalt geen media op.
 
-Neem bij volgende wijzigingen in Sites de bijgewerkte openbare bestanden over in `web/` en push ze naar `main`. Houd de officiële site actief voor de media, de PDF-links en de beveiligde previews. De database, privéopslag en servergeheimen blijven daar.
+Houd de centrale dienst actief voor de media, de PDF-links en de beveiligde previews. De database, privéopslag en servergeheimen blijven daar. Bestaande links uit de PDF gaan via deze dienst naar de beschermde presskit.
 
 Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “Not yet available; coming soon.”. Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De build controleert alle acht bestemmingen.
 
@@ -37,7 +37,7 @@ Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “N
 
 De build doet geen aanvragen voor muziek. Alleen na een klik op afspelen stuurt de Worker een gecontroleerd verzoek naar de centrale afspeelservice van de officiële presskit. Die service beheert de privésleutel, de tijdelijke tickets, de database en de privéopslag. De Worker geeft alleen geldige tickets en versleutelde fragmenten door. Hij bewaart de fragmenten nergens.
 
-De Worker accepteert alleen de twee vaste afspeelroutes van het exacte productieadres en begrenst aanvragen per bezoeker. De centrale service houdt zijn eigen limieten. Bij verkeer tussen verschillende Cloudflare-zones kunnen bezoekers daar een gezamenlijk IP-adres en dus een gezamenlijk quotum hebben. Controleer bij veel gelijktijdige luisteraars op HTTP 429. Voeg bij structurele groei het exacte domein toe aan de centrale toegangsregels en gebruik daarna de directe afspeelservice.
+De Worker accepteert alleen de twee vaste afspeelroutes van het exacte productieadres en begrenst aanvragen per bezoeker. De browser gebruikt bij iedere aanvraag de sessie van het eigen domein. De Worker geeft alleen de door Access ondertekende identiteitsverklaring door aan de vaste centrale dienst. Deze controleert onder meer de handtekening, afzender, geldigheidsduur, toepassing en aanvraaglimieten. Cookies en autorisatieheaders blijven op het brondomein.
 
 Zet **nooit** audio, masters, Cloudflare-tokens, privésleutels of een lokaal gegenereerde `dist/` in Git. Voor deze Worker zijn geen kopieën van de R2-bucket, D1-database of geheime sleutels nodig.
 

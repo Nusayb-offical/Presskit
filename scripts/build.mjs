@@ -1,9 +1,11 @@
+// Build from the reviewed Git contents only. Access-protected media are
+// streamed at request time, never fetched anonymously during a build.
 // Build the interface and press documents from this commit. Fetch only
 // approved public media and the press photo archive, never the audio API.
 import {mkdir, readFile, writeFile, rm, rename} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {site,core,films,documents,allowedFile} from '../src/policy.mjs';
+import {core,films,documents,allowedFile,pressMedia} from '../src/policy.mjs';
 import {discover,prepareText,manifestImages,galleryPhotos} from './prepare.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dir=join(root,'.cache','site');
@@ -27,20 +29,8 @@ function validate(path,b) {
 
 async function get(path) {
   if (path!=='/' && !allowedFile(path)) throw Error('Refusing private or unknown file');
-  if (localFiles.has(path)) return validate(path,await readFile(join(root,'web',relative(path))));
-  for (let tries=0; tries<3; ++tries) {
-    try {
-      const res=await fetch(site+path, {redirect:'error',signal:AbortSignal.timeout(45000)});
-      if (res.status!==200) throw Error(path+' returned '+res.status);
-      const type=res.headers.get('content-type')||'';
-      if (/audio\//i.test(type) || /text\/html/i.test(type)) throw Error('Unexpected content type at '+path);
-      if (Number(res.headers.get('content-length'))>maxBytes) throw Error('File too large '+path);
-      return validate(path,Buffer.from(await res.arrayBuffer()));
-    } catch (err) {
-      if (tries===2) throw err;
-      await new Promise(resolve=>setTimeout(resolve,750*(tries+1)));
-    }
-  }
+  if (!localFiles.has(path)) throw Error('Not a static file: '+path);
+  return validate(path,await readFile(join(root,'web',relative(path))));
 }
 
 async function save(path,data) {
@@ -73,6 +63,7 @@ for (const folder of ['art','photos','fonts','media']) {
 }
 if (extras.size>100) throw Error('Unexpected number of public assets');
 await runLimited(extras,async path=>{
+  if(pressMedia.has(path))return;
   const data=await get(path);
   if (path.endsWith('.txt')) prepareText(path,data.toString('utf8'));
   await save(path,data);
@@ -80,12 +71,11 @@ await runLimited(extras,async path=>{
 await writeFile(join(dir,'_headers'),[
   '/*',
   '  X-Content-Type-Options: nosniff',
+  '  Cache-Control: private, no-store',
   '  Referrer-Policy: strict-origin-when-cross-origin',
   '  X-Frame-Options: SAMEORIGIN',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
   "  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
-  '/presskit/*.js',
-  '  Cache-Control: public, max-age=0, must-revalidate',
   '/presskit/Nusayb_Official_Press_Kit.pdf',
   '  Content-Disposition: attachment; filename="Nusayb_Official_Press_Kit.pdf"',
   '/presskit/Nusayb-persfotos.zip',
@@ -94,4 +84,4 @@ await writeFile(join(dir,'_headers'),[
 ].join('\n'));
 await rm(out,{recursive:true,force:true});
 await rename(dir,out);
-console.log('Public press kit ready in dist. '+(core.length+1+extras.size)+' verified files. No audio or credentials.');
+console.log('Verified '+localFiles.size+' local files and '+pressMedia.size+' private press assets. No audio or credentials.');

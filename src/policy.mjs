@@ -1,4 +1,4 @@
-// Public addresses only. The approved deployment is separate from MijnPortfolio.
+// The central service checks the Access signature and the specific application for this origin.
 export const site = 'https://nusayb-presskit.serenemagpie3.chatgpt.site';
 export const origin = 'https://presskit.nusaybkamil.workers.dev';
 export const durations = Object.freeze({
@@ -13,14 +13,38 @@ export const core = [
   '/presskit/app.js', '/presskit/content.js', '/presskit/preview.js',
   '/presskit/style.css', '/presskit/haze.svg', '/presskit/mark.svg'
 ];
-// The public performance videos are distinct from the four studio previews.
-export const films = ['meervaart','melkweg','duo','solo','keys'].map(k => '/presskit/media/'+k+'.mp4');
-
-export function publicMedia(path) {
-  return films.includes(path) ||
-    /^\/presskit\/(?:art|photos|media)\/[a-zA-Z0-9_-]+\.(?:webp|jpe?g|png|avif)$/i.test(path) ||
-    /^\/presskit\/fonts\/[a-zA-Z0-9_-]+\.(?:woff2?|ttf)$/i.test(path);
-}
+// Only these verified press files can be served from private storage.
+export const pressMedia = new Set([
+  "/presskit/Nusayb-persfotos.zip",
+  "/presskit/art/door.webp",
+  "/presskit/art/fly.webp",
+  "/presskit/art/here.webp",
+  "/presskit/art/stralen.webp",
+  "/presskit/fonts/CormorantGaramond_400Regular.woff",
+  "/presskit/fonts/CormorantGaramond_700Bold.woff",
+  "/presskit/fonts/DMSans_400Regular.woff",
+  "/presskit/fonts/DMSans_700Bold.woff",
+  "/presskit/media/duo.mp4",
+  "/presskit/media/duo.webp",
+  "/presskit/media/keys.mp4",
+  "/presskit/media/keys.webp",
+  "/presskit/media/meervaart.mp4",
+  "/presskit/media/meervaart.webp",
+  "/presskit/media/melkweg.mp4",
+  "/presskit/media/melkweg.webp",
+  "/presskit/media/solo.mp4",
+  "/presskit/media/solo.webp",
+  "/presskit/photos/aan-het-water.webp",
+  "/presskit/photos/amsterdam.webp",
+  "/presskit/photos/hoofdfoto.webp",
+  "/presskit/photos/kunstbende-gitaar.webp",
+  "/presskit/photos/kunstbende-zang.webp",
+  "/presskit/photos/nusayb.webp",
+  "/presskit/photos/piano.webp",
+  "/presskit/photos/podium.webp"
+]);
+export const films = [...pressMedia].filter(p=>p.endsWith('.mp4'));
+export function publicMedia(path) { return pressMedia.has(path); }
 export function allowedFile(path) {
   return documents.includes(path) || core.includes(path) || publicMedia(path);
 }

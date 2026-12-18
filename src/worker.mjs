@@ -3,6 +3,7 @@ import { site, origin, publicMedia, isPreviewBody, durations } from './policy.mj
 const secureHeaders = {
   'Cache-Control':'private, no-store, max-age=0',
   'CDN-Cache-Control':'no-store',
+  'Cloudflare-CDN-Cache-Control':'no-store',
   'Cross-Origin-Resource-Policy':'same-origin',
   'X-Robots-Tag':'noindex, noarchive, nosnippet',
   'X-Content-Type-Options':'nosniff',
@@ -34,7 +35,15 @@ async function smallBody(request) {
 async function sessionAgent(ip,agent,client) {
   const b=new TextEncoder().encode(JSON.stringify([ip, agent, client]));
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256', b));
-  return 'Nusayb-Presskit/1 '+Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
+  return 'Nusayb-Access/1 '+Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+// The Access edge issues this signed assertion. The Nusayb backend verifies
+// it for this application on every request. Never send the browser's Cookie,
+// Authorization header, client-supplied proof, or a request to a redirect.
+function accessProof(request) {
+  const jwt=request.headers.get('Cf-Access-Jwt-Assertion');
+  return jwt && jwt.length<=12000 && /^[-\w]+\.[-\w]+\.[-\w]+$/.test(jwt) ? jwt : null;
 }
 
 async function audio(request,url,env,send) {
@@ -49,23 +58,22 @@ async function audio(request,url,env,send) {
       !['cors','same-origin'].includes(h.get('Sec-Fetch-Mode') || 'cors')) return deny(403);
   if (!/^text\/plain(?:;|$)/i.test(h.get('Content-Type') || '')) return deny(415);
 
+  const proof=accessProof(request);
+  if(!proof)return deny(403);
   // Only Cloudflare's header is authoritative. Ignore X-Forwarded-For.
   const ip=h.get('CF-Connecting-IP');
   const limiter=start ? env.STARTS : env.PARTS;
   if (!ip || !limiter) return deny(503);
-  const key='presskit:'+ip;
+  const key=origin+':'+ip;
   if (!(await limiter.limit({key})).success) return deny(429);
   const payload=await smallBody(request);
   if (!isPreviewBody(pathname,payload)) return deny(400);
   const ua=await sessionAgent(ip,h.get('User-Agent')||'',payload.client);
 
-  // Fixed first-party reverse proxy. The browser has already been checked
-  // against the single published host. Translate the host for the central
-  // service. No incoming URLs, cookies, forwarding or auth headers go upstream.
   const upstream=await send(site+pathname,{
     method:'POST', redirect:'manual', cache:'no-store',
     headers:{'Content-Type':'text/plain;charset=UTF-8','User-Agent':ua,
-             'Origin':site,'Referer':site+'/'},
+             'Origin':origin,'Referer':origin+'/', 'X-Nusayb-Access':proof},
     body:JSON.stringify(payload)
   });
   if (upstream.status!==200) {
@@ -88,23 +96,27 @@ async function audio(request,url,env,send) {
   return new Response(bytes,{headers:{...secureHeaders,'Content-Type':type}});
 }
 
-// A new photo or font may only be referenced through a dynamically built path.
-// Never serve script, HTML, archive, preview or arbitrary URLs via this route.
+// Non-audio press media use the presskit audience only. A fixed manifest
+// prevents using this path as an arbitrary proxy or a storage listing.
 async function media(request,url,send) {
-  if (!publicMedia(url.pathname)) return deny(404);
-  const headers={};
+  if(!publicMedia(url.pathname))return deny(404);
+  const proof=accessProof(request);
+  if(!proof)return deny(403);
+  const headers={'X-Nusayb-Access':proof,Origin:origin};
   const range=request.headers.get('Range');
-  if (range) {
-    if (!/^bytes=\d{1,12}-\d{0,12}$/.test(range)) return deny(416);
+  if(range){
+    if(!/^bytes=\d{1,12}-\d{0,12}$/.test(range))return deny(416);
     headers.Range=range;
   }
-  const file=await send(site+url.pathname,{method:request.method,headers,redirect:'manual'});
-  if (![200,206].includes(file.status)) return deny(file.status===404 ? 404 : 502);
+  const file=await send(site+url.pathname,{method:request.method,headers,cache:'no-store',redirect:'manual'});
+  if(![200,206].includes(file.status))return deny([403,404,416,429,503].includes(file.status)?file.status:502);
   const type=(file.headers.get('Content-Type')||'').split(';')[0].trim();
-  if (!/^(?:image\/(?:webp|jpeg|png|avif)|video\/mp4|font\/(?:woff2?|ttf)|application\/font-woff)$/.test(type)) return deny(502);
-  const output=new Headers({'Content-Type':type,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'});
-  for (const name of ['Content-Range','Accept-Ranges','Content-Length','Last-Modified','ETag']) {
-    if (file.headers.has(name)) output.set(name,file.headers.get(name));
+  const expected={webp:'image/webp',mp4:'video/mp4',woff:'font/woff',woff2:'font/woff2',zip:'application/zip'};
+  if(type!==expected[url.pathname.split('.').pop()])return deny(502);
+  const output=new Headers({...secureHeaders,'Content-Type':type});
+  if(type==='application/zip')output.set('Content-Disposition','attachment; filename="Nusayb_Press_Photos.zip"');
+  for(const name of ['Content-Range','Accept-Ranges','Content-Length']){
+    if(file.headers.has(name))output.set(name,file.headers.get(name));
   }
   return new Response(request.method==='HEAD'?null:file.body,{status:file.status,headers:output});
 }
@@ -112,10 +124,11 @@ async function media(request,url,send) {
 export async function handle(request,env,send) {
   try {
     const url=new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return await audio(request,url,env,send);
-    if (!['GET','HEAD'].includes(request.method)) return deny(405);
+    if(url.origin!==origin)return deny(403);
+    if(url.pathname.startsWith('/api/'))return await audio(request,url,env,send);
+    if(!['GET','HEAD'].includes(request.method))return deny(405);
     if (['/presskit','/presskit/','/presskit/index.html'].includes(url.pathname)) {
-      return Response.redirect(url.origin+'/'+url.search,302);
+      return Response.redirect(origin+'/'+url.search,302);
     }
     return await media(request,url,send);
   } catch {

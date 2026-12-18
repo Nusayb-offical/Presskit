@@ -576,6 +576,6 @@ window.pressKit = {
       "Kunstbende-Guitar"
     ]
   ],
-  "version": "be92d46ae1b9",
+  "version": "4a47a23c2634",
   "biography": "﻿Nusayb | Artist Biography\n\nNusayb is an 18-year-old singer, songwriter and producer from Amsterdam. His music blends R&B and pop, pairing melodic vocals with heartfelt lyrics drawn from his own experiences.\n\nHe discovered his love of singing at around eight, watching The Voice Kids. At 13, during the pandemic, he recorded a cover of Lewis Capaldi’s “Before You Go” for his school’s Christmas film. His music teacher recognised his talent and offered him the chance to take private singing lessons. That was when he began to take music seriously.\n\nAlongside singing, Nusayb writes and produces his own music and plays guitar and piano. He draws inspiration from Justin Bieber, Chris Brown, Khalid, Giveon, Usher, Bruno Mars and The Weeknd.\n\nOne moment at Amsterdam’s Melkweg has stayed with him. As he sang a song he had written in Dutch, he heard the crowd singing along.\n\nNusayb has performed at venues across Amsterdam and now works with other producers on his original material. With songs like “Lock the Door”, “Let’s Fly” and “Here For You”, he is shaping his sound and exploring EDM and dance-pop.\n\nHis aim is to move people with his music, reach listeners around the world and keep developing as a versatile artist.\n\nBooking & Information\nnusayb.official@gmail.com\nhttps://mijnportfolio.nusaybkamil.workers.dev/\nhttps://nusayb-presskit.serenemagpie3.chatgpt.site/\n"
 };

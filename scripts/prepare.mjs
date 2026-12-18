@@ -19,9 +19,10 @@ export function prepareText(path,body) {
     throw Error('The public press kit could not be verified');
   }
   if (path.endsWith('/preview.js')) {
-    if (!body.includes(site+'/api/') || !body.includes("post('listen'") ||
+    if (!body.includes("const endpoint='/api/'") || !body.includes("credentials:'same-origin'") ||
+        !body.includes("mode:'same-origin'") || !body.includes("redirect:'error'") || /https?:\/\//i.test(body) || !body.includes("post('listen'") ||
         !body.includes("post('part'") || !body.includes('AES-GCM')) throw Error('Unexpected preview protocol');
-    return body.replaceAll(site+'/api/', '/api/');
+    return body;
   }
   return body.replaceAll(site+'/presskit/', '/presskit/');
 }
