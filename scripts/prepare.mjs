@@ -1,4 +1,4 @@
-import { site, core, allowedFile, publicMedia } from '../src/policy.mjs';
+import { origin, core, allowedFile, publicMedia } from '../src/policy.mjs';
 
 export function discover(text) {
   const out=new Set();
@@ -24,7 +24,7 @@ export function prepareText(path,body) {
         !body.includes("post('part'") || !body.includes('AES-GCM')) throw Error('Unexpected preview protocol');
     return body;
   }
-  return body.replaceAll(site+'/presskit/', '/presskit/');
+  return body.replaceAll(origin+'/presskit/', '/presskit/');
 }
 
 // The published gallery also uses bare filenames from its content manifest.

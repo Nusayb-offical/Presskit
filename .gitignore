@@ -32,3 +32,6 @@ node_modules/
 *.tar*
 *.mp4
 *.mov
+
+# Downloads are provided from the Access-protected media service.
+/web/presskit/*.pdf

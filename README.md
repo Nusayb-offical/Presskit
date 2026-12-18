@@ -14,17 +14,18 @@ Behoud de bestaande koppeling aan `Nusayb-offical/Presskit` en de aparte Cloudfl
 | Build command | `npm run build` |
 | Deploy command | `npx wrangler deploy` |
 | Node.js | 24 |
-| Beoogd adres | `https://presskit.nusaybkamil.workers.dev` |
+| Hoofdadres | `https://presskit.nusayb.com` |
+| Bestaand Worker-adres | `https://presskit.nusaybkamil.workers.dev` |
 
-Kies **Save and Deploy** en controleer het adres dat Cloudflare geeft. Het accountgedeelte van het adres is afgeleid van de bestaande portfolio-URL. Gebruik je een andere domeinnaam, pas dan de exacte HTTPS-origin in `src/policy.mjs` aan. Gebruik geen jokertekens. De previews werken alleen op het gekozen productieadres.
+De domeinkoppeling wordt beheerd in het bestaande Cloudflare-account. Houd beide hosts in dezelfde Access-app voor de presskit, gescheiden van de portfolio-app. De Worker controleert de exacte host, de afspeelroutes eisen dezelfde origin en de centrale dienst controleert voor beide adressen de juiste Access-identiteit.
 
 ## Wat de build doet
 
-De pagina, vormgeving, speler, biografie en [presskit-PDF](web/presskit/Nusayb_Official_Press_Kit.pdf) staan in [web/](web/). Cloudflare bouwt deze bestanden rechtstreeks vanuit de gekozen Git-commit. Foto’s, albumcovers, lettertypen, de vijf podiumvideo’s en het fotoarchief worden na het inloggen via de Worker opgehaald uit de privéopslag van de centrale dienst. De build haalt geen media op.
+De pagina, vormgeving, speler en biografie staan in [web/](web/). Cloudflare bouwt deze bestanden vanuit de gekozen Git-commit. Foto’s, albumcovers, lettertypen, de vijf podiumvideo’s, het fotoarchief en de [PDF](https://presskit.nusayb.com/presskit/Nusayb_Official_Press_Kit.pdf) worden na het inloggen via de Worker opgehaald uit de privéopslag van de centrale dienst. De build haalt geen media op.
 
-Houd de centrale dienst actief voor de media, de PDF-links en de beveiligde previews. De database, privéopslag en servergeheimen blijven daar. Bestaande links uit de PDF gaan via deze dienst naar de beschermde presskit.
+De centrale dienst beheert de database, de privéopslag en de servergeheimen. Voor oudere PDF’s stuurt die dienst bezoekers met behoud van hun nummer, video of foto naar het huidige presskitadres. Bewaar nieuwe PDF’s uitsluitend in de privéopslag en controleer bij iedere wijziging de inhoud en de controlesom in de centrale dienst. Het downloadadres blijft hetzelfde.
 
-Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “Not yet available; coming soon.”. Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De build controleert alle acht bestemmingen.
+Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “Not yet available; coming soon.” Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De centrale build controleert alle acht bestemmingen.
 
 ## Muziek
 
@@ -37,7 +38,7 @@ Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “N
 
 De build doet geen aanvragen voor muziek. Alleen na een klik op afspelen stuurt de Worker een gecontroleerd verzoek naar de centrale afspeelservice van de officiële presskit. Die service beheert de privésleutel, de tijdelijke tickets, de database en de privéopslag. De Worker geeft alleen geldige tickets en versleutelde fragmenten door. Hij bewaart de fragmenten nergens.
 
-De Worker accepteert alleen de twee vaste afspeelroutes van het exacte productieadres en begrenst aanvragen per bezoeker. De browser gebruikt bij iedere aanvraag de sessie van het eigen domein. De Worker geeft alleen de door Access ondertekende identiteitsverklaring door aan de vaste centrale dienst. Deze controleert onder meer de handtekening, afzender, geldigheidsduur, toepassing en aanvraaglimieten. Cookies en autorisatieheaders blijven op het brondomein.
+De Worker accepteert alleen de twee vaste afspeelroutes van het opgevraagde, toegestane adres en begrenst aanvragen per bezoeker. De browser gebruikt bij iedere aanvraag de sessie van het eigen domein. De Worker geeft alleen de door Access ondertekende identiteitsverklaring door aan de vaste centrale dienst. Deze controleert onder meer de handtekening, afzender, geldigheidsduur, toepassing en aanvraaglimieten. Cookies en autorisatieheaders blijven op het brondomein.
 
 Zet **nooit** audio, masters, Cloudflare-tokens, privésleutels of een lokaal gegenereerde `dist/` in Git. Voor deze Worker zijn geen kopieën van de R2-bucket, D1-database of geheime sleutels nodig.
 

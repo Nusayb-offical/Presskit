@@ -1,4 +1,4 @@
-import { site, origin, publicMedia, isPreviewBody, durations } from './policy.mjs';
+import { site, acceptsOrigin, publicMedia, isPreviewBody, durations } from './policy.mjs';
 
 const secureHeaders = {
   'Cache-Control':'private, no-store, max-age=0',
@@ -47,11 +47,11 @@ function accessProof(request) {
 }
 
 async function audio(request,url,env,send) {
-  const {pathname}=url;
+  const {pathname,origin}=url;
   const start=pathname==='/api/listen';
   if (!start && pathname!=='/api/part') return deny(404);
   const h=request.headers, ref=h.get('Referer');
-  if (request.method!=='POST' || url.origin!==origin || h.get('Origin')!==origin ||
+  if (request.method!=='POST' || h.get('Origin')!==origin ||
       url.search || h.has('Range') || (ref && !ref.startsWith(origin+'/')) ||
       (h.get('Sec-Fetch-Site') || 'same-origin')!=='same-origin' ||
       (h.get('Sec-Fetch-Dest') || 'empty')!=='empty' ||
@@ -100,6 +100,12 @@ async function audio(request,url,env,send) {
 // prevents using this path as an arbitrary proxy or a storage listing.
 async function media(request,url,send) {
   if(!publicMedia(url.pathname))return deny(404);
+  const {origin}=url;
+  const source=request.headers.get('Origin');
+  const fetchSite=request.headers.get('Sec-Fetch-Site');
+  if(source && source!==origin)return deny(403);
+  if(fetchSite && !['same-origin','none'].includes(fetchSite) &&
+     request.headers.get('Sec-Fetch-Mode')!=='navigate')return deny(403);
   const proof=accessProof(request);
   if(!proof)return deny(403);
   const headers={'X-Nusayb-Access':proof,Origin:origin};
@@ -111,9 +117,10 @@ async function media(request,url,send) {
   const file=await send(site+url.pathname,{method:request.method,headers,cache:'no-store',redirect:'manual'});
   if(![200,206].includes(file.status))return deny([403,404,416,429,503].includes(file.status)?file.status:502);
   const type=(file.headers.get('Content-Type')||'').split(';')[0].trim();
-  const expected={webp:'image/webp',mp4:'video/mp4',woff:'font/woff',woff2:'font/woff2',zip:'application/zip'};
+  const expected={webp:'image/webp',mp4:'video/mp4',woff:'font/woff',woff2:'font/woff2',zip:'application/zip',pdf:'application/pdf'};
   if(type!==expected[url.pathname.split('.').pop()])return deny(502);
   const output=new Headers({...secureHeaders,'Content-Type':type});
+  if(type==='application/pdf')output.set('Content-Disposition','attachment; filename="Nusayb_Official_Press_Kit.pdf"');
   if(type==='application/zip')output.set('Content-Disposition','attachment; filename="Nusayb_Press_Photos.zip"');
   for(const name of ['Content-Range','Accept-Ranges','Content-Length']){
     if(file.headers.has(name))output.set(name,file.headers.get(name));
@@ -124,11 +131,11 @@ async function media(request,url,send) {
 export async function handle(request,env,send) {
   try {
     const url=new URL(request.url);
-    if(url.origin!==origin)return deny(403);
+    if(!acceptsOrigin(url.origin))return deny(403);
     if(url.pathname.startsWith('/api/'))return await audio(request,url,env,send);
     if(!['GET','HEAD'].includes(request.method))return deny(405);
     if (['/presskit','/presskit/','/presskit/index.html'].includes(url.pathname)) {
-      return Response.redirect(origin+'/'+url.search,302);
+      return Response.redirect(url.origin+'/'+url.search,302);
     }
     return await media(request,url,send);
   } catch {

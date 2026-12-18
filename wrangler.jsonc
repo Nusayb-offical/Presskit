@@ -15,7 +15,8 @@
       "/presskit/media/*",
       "/presskit/fonts/*",
       "/presskit/photos/*",
-      "/presskit/Nusayb-persfotos.zip"
+      "/presskit/Nusayb-persfotos.zip",
+      "/presskit/Nusayb_Official_Press_Kit.pdf"
     ]
   },
   "ratelimits": [

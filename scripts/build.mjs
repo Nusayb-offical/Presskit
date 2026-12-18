@@ -1,7 +1,5 @@
 // Build from the reviewed Git contents only. Access-protected media are
 // streamed at request time, never fetched anonymously during a build.
-// Build the interface and press documents from this commit. Fetch only
-// approved public media and the press photo archive, never the audio API.
 import {mkdir, readFile, writeFile, rm, rename} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +10,7 @@ const dir=join(root,'.cache','site');
 const out=join(root,'dist');
 const maxBytes=24*1024*1024;
 
-const localFiles=new Set(['/', ...core, ...documents.filter(path=>!path.endsWith('.zip'))]);
+const localFiles=new Set(['/', ...core, ...documents.filter(path=>!pressMedia.has(path))]);
 const relative=path=>path==='/'?'index.html':path.slice(1);
 
 function validate(path,b) {
@@ -75,11 +73,7 @@ await writeFile(join(dir,'_headers'),[
   '  Referrer-Policy: strict-origin-when-cross-origin',
   '  X-Frame-Options: SAMEORIGIN',
   '  Permissions-Policy: camera=(), microphone=(), geolocation=()',
-  "  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
-  '/presskit/Nusayb_Official_Press_Kit.pdf',
-  '  Content-Disposition: attachment; filename="Nusayb_Official_Press_Kit.pdf"',
-  '/presskit/Nusayb-persfotos.zip',
-  '  Content-Disposition: attachment; filename="Nusayb-persfotos.zip"',
+  "  Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; connect-src 'self'; media-src 'self'; font-src 'self'",
   ''
 ].join('\n'));
 await rm(out,{recursive:true,force:true});

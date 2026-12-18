@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handle} from '../src/worker.mjs';
-import {site,origin,durations,publicMedia,allowedFile,isPreviewBody} from '../src/policy.mjs';
+import {site,origin,legacyOrigin,acceptsOrigin,durations,publicMedia,allowedFile,isPreviewBody} from '../src/policy.mjs';
 import {prepareText,discover,manifestImages,galleryPhotos} from '../scripts/prepare.mjs';
 
 const client='04'+'0'.repeat(128);
@@ -122,4 +122,40 @@ test('No Access assertion means no upstream call, even with a cookie or custom p
   const response=await handle(request(),env,async()=>Response.redirect('https://example.org/',302));
   assert.equal(response.status,502);
   assert.equal(response.headers.has('location'),false);
+});
+
+test('Each exact HTTPS host uses its own same-origin session and rejects lookalikes',async()=>{
+  for(const here of [origin,legacyOrigin]){
+    const other=here===origin?legacyOrigin:origin;
+    assert(acceptsOrigin(here));
+    for(const bad of [here+'.invalid',here.replace('https:','http:'),here+':8443','https://www.nusayb.com']){
+      assert(!acceptsOrigin(bad));
+      await closed(request('/api/listen',data,{Origin:bad,Referer:bad+'/'},bad),403);
+    }
+    await closed(request('/api/listen',data,{Origin:other,Referer:other+'/'},here),403);
+    let seen;
+    const resp=await handle(request('/api/listen',data,{Origin:here,Referer:here+'/'},here),env,async(url,init)=>{
+      seen=init.headers.Origin;
+      return Response.json({...grant(),seconds:27,scale:2});
+    });
+    assert.equal(seen,here);
+    assert.equal(resp.status,200);
+    assert.equal(resp.headers.get('Access-Control-Allow-Origin'),null);
+  }
+});
+
+test('Private PDF and artwork require the press application on both hosts',async()=>{
+  for(const here of [origin,legacyOrigin]){
+    const path='/presskit/Nusayb_Official_Press_Kit.pdf';
+    const headers={'Cf-Access-Jwt-Assertion':proof,'Sec-Fetch-Site':'same-origin'};
+    await closed(new Request(here+path),403);
+    await closed(new Request(here+'/presskit/art/here.webp',{headers:{...headers,'Sec-Fetch-Site':'same-site',Origin:'https://nusayb.com'}}),403);
+    const result=await handle(new Request(here+path,{headers}),env,async(url,init)=>{
+      assert.equal(url,site+path);assert.equal(init.headers.Origin,here);
+      return new Response('%PDF-test',{headers:{'Content-Type':'application/pdf'}});
+    });
+    assert.equal(result.status,200);
+    assert.match(result.headers.get('Content-Disposition'),/^attachment/);
+    assert.match(result.headers.get('Cache-Control'),/no-store/);
+  }
 });
