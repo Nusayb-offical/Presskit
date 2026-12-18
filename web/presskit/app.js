@@ -355,6 +355,18 @@ updateNav();
 // Permanent links from the PDF select the intended content on a fresh page load.
 const openedVideo=films.findIndex(f=>f[0]===query.get('video'));
 const openedPhoto=photos.findIndex(p=>p[3]===query.get('photo'));
+// An Access sign-in can return the query without the PDF's fragment.
+// Only restore known selections, and always respect an explicit section.
+if(!location.hash){
+  let section;
+  if(query.get('track')===tracks[current].slug) section='#music';
+  else if(openedVideo>=0) section='#videos';
+  else if(openedPhoto>=0 || query.get('gallery')==='all') section='#photos';
+  if(section){
+    history.replaceState(history.state,'',section);
+    one(section).scrollIntoView({behavior:'instant'});
+  }
+}
 if(location.hash==='#music' && query.has('service') && query.get('track')===tracks[current].slug){
   // Let the browser finish positioning the Music section before revealing the message.
   addEventListener('load',()=>{
