@@ -44,7 +44,7 @@ function showNotice(message) {
   box.classList.add('visible');
   noticeTimeout=setTimeout(()=>box.classList.remove('visible'),2600);
 }
-const availability='not yet available; coming soon';
+const availability='Not yet available; coming soon.';
 all('.socials').forEach(row=>{
   profiles.forEach(([name,logo,href])=>{
     const item=document.createElement(href?'a':'button');

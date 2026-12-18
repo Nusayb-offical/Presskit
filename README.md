@@ -24,7 +24,7 @@ De pagina, vormgeving, speler, biografie en [presskit-PDF](web/presskit/Nusayb_O
 
 Neem bij volgende wijzigingen in Sites de bijgewerkte openbare bestanden over in `web/` en push ze naar `main`. Houd de officiële site actief voor de media, de PDF-links en de beveiligde previews. De database, privéopslag en servergeheimen blijven daar.
 
-Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “not yet available; coming soon”. Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De build controleert alle acht bestemmingen.
+Op de muziekpagina tonen Spotify en Apple Music bij elk van de vier nummers “Not yet available; coming soon.”. Op pagina 2 van de PDF openen de acht knoppen het bijbehorende nummer en de melding in de officiële presskit. De build controleert alle acht bestemmingen.
 
 ## Muziek
 

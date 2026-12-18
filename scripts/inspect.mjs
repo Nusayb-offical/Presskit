@@ -16,7 +16,7 @@ if (tracks.length!==4 || new Set(tracks.map(t=>t.slug)).size!==4) throw Error('I
 const app=await read('presskit/app.js');
 const pdf=await readFile(new URL('presskit/Nusayb_Official_Press_Kit.pdf',output));
 const services=['spotify','appleMusic'];
-if (!page.includes('id="service-status"') || !app.includes('not yet available; coming soon') ||
+if (!page.includes('id="service-status"') || !app.includes('Not yet available; coming soon.') ||
     !services.every(id=>page.includes('<button id="'+id+'" type="button" aria-controls="service-status"'))) {
   throw Error('Expected Spotify and Apple Music availability controls in the player');
 }
